@@ -2,7 +2,6 @@ module
 
 import Mathlib.Topology.Algebra.Group.Units
 import TauCeti.MeasureTheory.Constructions.BorelSpace.Basic
-import Lib.General.Measure.Group
 public import New.Appendix.DiscreteSeries.Positions
 import Lib.DiscreteSeries.FlenstedJensen.PsiKTypes
 import Lib.DiscreteSeries.FlenstedJensen.RightDerivatives
@@ -18,8 +17,9 @@ The elements `g` of `U(ε)` for which `g - 1` lowers the flag of a position form
 carries an additive sum `σ`.
 
 * The period over `R` in a stationary position is bounded below by Laplace's method
-  (`IsStationary.integrable_periodIntegrand_and_measure_le`). The bound passes to a group that maps
-  properly onto `R` (`IsStationary.period_lower_bound_of_surjective`).
+  (`IsStationary.integrable_periodIntegrand_and_measure_le`). The bound also holds on a group
+  mapping properly into `R` whose image contains the diagonal copy of `U(X)`
+  (`IsStationary.period_lower_bound_of_exists_diagonal`).
 * The pairing over `U(ε)` of a coefficient of `U(ε)` with a conjugated coefficient of `U(ε ⊕ 1)` is
   bounded below (`IsSteep.exists_volume_le_mul_norm_integral_dsCoeff`). This is the period in a
   stationary position with one vector `v₁`, where `R` is the stabilizer of `v₁` in `U(ε ⊕ 1)`, a
@@ -305,6 +305,37 @@ lemma exists_inducedHom_eq (hP : IsPosition ε η d v i₀) (y : USign η) :
 
 end IsPosition
 
+/-- In a stationary position, a unitary on the common coordinates extends to a diagonal pair
+formed by an element of the position group and its induced action. -/
+private theorem IsStationary.exists_diagonal_in_positionGroup [Fintype X] [DecidableEq X]
+    {l : HCParam ε} {k : HCParam η} {M M' : ℕ} {e : X ⊕ Fin M ≃ n} {e' : X ⊕ Fin M' ≃ m}
+    (hP : IsStationary l k e e' d v i₀)
+    (h_sign_left : ∀ x : X, ε (e (Sum.inl x)) = 1)
+    (h_sign_right : ∀ x : X, η (e' (Sum.inl x)) = 1)
+    (u : Matrix X X ℂ) (hu : u ∈ unitaryGroup X ℂ) :
+    ∃ g : positionGroup ε v,
+      subOnePair ((positionGroup ε v).subtype.prod hP.inducedHom) g =
+        (inclMatrix ℂ (e ∘ Sum.inl) * (u - 1) * (inclMatrix ℂ (e ∘ Sum.inl))ᴴ,
+          inclMatrix ℂ (e' ∘ Sum.inl) * (u - 1) * (inclMatrix ℂ (e' ∘ Sum.inl))ᴴ) := by
+  -- As `i₀ = 1` on `ℂ^X`, the copy of `U(η)` contains `U(X)`, embedded diagonally.
+  obtain ⟨y, hy⟩ : ∃ y : USign η, (y : Matrix m m ℂ) - 1 =
+      inclMatrix ℂ (e' ∘ Sum.inl) * (u - 1) * (inclMatrix ℂ (e' ∘ Sum.inl))ᴴ :=
+    exists_unitary_sub_one_eq_inclMatrix e' h_sign_right (mem_unitaryGroup_iff'.1 hu)
+  obtain ⟨g, rfl, hg⟩ := hP.exists_inducedHom_eq y
+  have h_inc : i₀ * inclMatrix ℂ (e' ∘ Sum.inl) = inclMatrix ℂ (e ∘ Sum.inl) := by
+    rw [mul_inclMatrix]
+    ext i x
+    simp [inclMatrix, hP.apply_inl, Matrix.one_apply]
+  have h_inc_adj : (inclMatrix ℂ (e' ∘ Sum.inl))ᴴ * formAdjoint ε η i₀ =
+      (inclMatrix ℂ (e ∘ Sum.inl))ᴴ := by
+    rw [← formAdjoint_inclMatrix (τ := e' ∘ Sum.inl) h_sign_right, ← formAdjoint_mul, h_inc,
+      formAdjoint_inclMatrix (τ := e ∘ Sum.inl) h_sign_left]
+  refine ⟨g, Prod.ext ?_ hy⟩
+  change (g : Matrix n n ℂ) - 1 =
+    inclMatrix ℂ (e ∘ Sum.inl) * (u - 1) * (inclMatrix ℂ (e ∘ Sum.inl))ᴴ
+  rw [hg, hy, Matrix.mul_assoc, Matrix.mul_assoc, h_inc_adj, ← Matrix.mul_assoc, ← Matrix.mul_assoc,
+    h_inc]
+
 /-- Let `(v, i₀)` be a stationary position for the parameters `l` and `k`, where `e` and `e'` place
 the common coordinates `X` in `n` and `m`, and let `l` be steep: on `X` its sign is `+1` and its
 weight is `0`, and on the other coordinates the signs alternate and the weight decreases strictly in
@@ -343,25 +374,7 @@ theorem IsStationary.isLaplaceDatum [Fintype X] [DecidableEq X] {l : HCParam ε}
       re_phase_eq_zero := fun g ↦ by simp
       sign_weight_right := fun x ↦ ⟨h_sign_inl x, h_weight_inl x⟩
       weight_nonneg_and_le := fun i i' ↦ ⟨h_weight_nonneg i, h_weight_le i i'⟩
-      exists_diagonal := fun u hu ↦ ?_ }
-  -- As `i₀ = 1` on `ℂ^X`, the copy of `U(η)` contains `U(X)`, embedded diagonally.
-  obtain ⟨y, hy⟩ : ∃ y : USign η, (y : Matrix m m ℂ) - 1 =
-      inclMatrix ℂ (e' ∘ Sum.inl) * (u - 1) * (inclMatrix ℂ (e' ∘ Sum.inl))ᴴ :=
-    exists_unitary_sub_one_eq_inclMatrix e' h_sign_inl (mem_unitaryGroup_iff'.1 hu)
-  obtain ⟨g, rfl, hg⟩ := hP.exists_inducedHom_eq y
-  have h_inc : i₀ * inclMatrix ℂ (e' ∘ Sum.inl) = inclMatrix ℂ (e ∘ Sum.inl) := by
-    rw [mul_inclMatrix]
-    ext i x
-    simp [inclMatrix, hP.apply_inl, Matrix.one_apply]
-  have h_inc_adj : (inclMatrix ℂ (e' ∘ Sum.inl))ᴴ * formAdjoint ε η i₀ =
-      (inclMatrix ℂ (e ∘ Sum.inl))ᴴ := by
-    rw [← formAdjoint_inclMatrix (τ := e' ∘ Sum.inl) h_sign_inl, ← formAdjoint_mul, h_inc,
-      formAdjoint_inclMatrix (τ := e ∘ Sum.inl) h_steep.sign_inl]
-  refine ⟨g, Prod.ext ?_ hy⟩
-  change (g : Matrix n n ℂ) - 1 =
-    inclMatrix ℂ (e ∘ Sum.inl) * (u - 1) * (inclMatrix ℂ (e ∘ Sum.inl))ᴴ
-  rw [hg, hy, Matrix.mul_assoc, Matrix.mul_assoc, h_inc_adj, ← Matrix.mul_assoc, ← Matrix.mul_assoc,
-    h_inc]
+      exists_diagonal := hP.exists_diagonal_in_positionGroup h_steep.sign_inl h_sign_inl }
 
 /-- **Lower bound for the period over the group of a position.** Let the integer vectors `l = 2 λ`
 and `k = 2 λ'` be doubled Harish-Chandra parameters for `U(ε)` and `U(η)`. The weight of `l` is
@@ -412,8 +425,32 @@ theorem IsStationary.integrable_periodIntegrand_and_measure_le [Fintype X] [Deci
     h_weight_le).laplace_method ν hP.isClosed_positionGroup.isProperMap_subtypeVal h_cont hl_gap
     hk_gap hB hl_le hk_le hβ h_card hh
 
-/-- **The period over a group that maps onto the group of a position.** Let `(v, i₀)` be a
-stationary position of `U(η)` in `U(ε)` for the parameters `l = 2 λ` and `k = 2 λ'`: the columns
+/-- A surjection onto the position group lifts the diagonal unitary subgroup. The induced action of
+a lift on the second factor is determined by its first component. -/
+theorem IsStationary.exists_diagonal_of_surjective [Fintype X] [DecidableEq X]
+    {l : HCParam ε} {k : HCParam η} {M M' : ℕ} {e : X ⊕ Fin M ≃ n} {e' : X ⊕ Fin M' ≃ m}
+    (hP : IsStationary l k e e' d v i₀)
+    (h_sign_left : ∀ x : X, ε (e (Sum.inl x)) = 1)
+    (h_sign_right : ∀ x : X, η (e' (Sum.inl x)) = 1)
+    {S : Type} [Group S] {j : S →* USign ε × USign η} {σ : S → ℂ}
+    (h_onto : ∀ g ∈ positionGroup ε v, ∃ s : S, (j s).1 = g)
+    (h_lowers : ∀ s : S, LowersFlag d v (subOnePair j s).1 (σ s))
+    (h_induces : ∀ s : S, InducesOn d v i₀ (subOnePair j s).1 (subOnePair j s).2)
+    (u : Matrix X X ℂ) (hu : u ∈ unitaryGroup X ℂ) :
+    ∃ s : S, subOnePair j s =
+      (inclMatrix ℂ (e ∘ Sum.inl) * (u - 1) * (inclMatrix ℂ (e ∘ Sum.inl))ᴴ,
+        inclMatrix ℂ (e' ∘ Sum.inl) * (u - 1) * (inclMatrix ℂ (e' ∘ Sum.inl))ᴴ) := by
+  obtain ⟨g, hg⟩ := hP.exists_diagonal_in_positionGroup h_sign_left h_sign_right u hu
+  obtain ⟨s, hs⟩ := h_onto g g.prop
+  have h_snd : hP.inducedHom g = (j s).2 := by
+    have h_eq : (⟨(j s).1, σ s, h_lowers s⟩ : positionGroup ε v) = g := Subtype.ext hs
+    rw [← h_eq]
+    exact hP.inducedHom_eq (h_induces s)
+  refine ⟨s, ?_⟩
+  simpa only [subOnePair, MonoidHom.prod_apply, Subgroup.subtype_apply, ← hs, h_snd] using hg
+
+/-- **The period over a group lifting the diagonal unitary subgroup.** Let `(v, i₀)` be a stationary
+position of `U(η)` in `U(ε)` for the parameters `l = 2 λ` and `k = 2 λ'`: the columns
 `v₁, …, v_{d + 1}` of `v` are independent, their products vanish except that the last has norm
 `±1`, `i₀` is an isometry into their orthogonal complement and the identity on the common
 coordinates `X` (placed by `e`, `e'`), the weight `μ = l.lowestKType`, as a diagonal matrix, takes
@@ -427,14 +464,17 @@ entries of `l` and `k`, `N = card n + card m`, `β ≥ 10 ^ 12`, `β ≥ N + L` 
 `h ≥ 10 ^ 30 (N² log β)³`.
 
 Let `j : S →* U(ε) × U(η)` and write `j s = (g, g')`.
-Let `s ↦ g` be proper and onto `positionGroup ε v`, let `g - 1` take each `v_j` into the span of
-the earlier ones, with `σ s` the sum of the coefficients of `v_j` in `(g - 1) v_{j + 1}`, and let
-`g` act by `g'` on the image of `i₀` modulo `v₁, …, v_d`. For a right invariant measure `ν` on `S`
-that is finite on compact sets, the volume of the set where `‖g‖, ‖g'‖ ≤ β + 1` is at most
+Let `s ↦ g` be proper. Let `g - 1` take each `v_j` into the span of the earlier ones, with `σ s`
+the sum of the coefficients of `v_j` in `(g - 1) v_{j + 1}`, and let `g` act by `g'` on the
+image of `i₀` modulo `v₁, …, v_d`. Assume each unitary matrix on `X` lifts to an element of `S`
+whose two images act by that matrix on the copies of `X` placed by `e` and `e'`, and by the identity
+on their respective complements. For a right invariant measure `ν` on `S` that is finite on
+compact sets, the integrand below is integrable and the volume of the set where
+`‖g‖, ‖g'‖ ≤ β + 1` is at most
 `β ^ (20 N²)` times the norm of the integral of
 `laplaceIntegrand = c_l g * conj (c_k g') * exp (conj (σ s) - σ s)`, with the discrete series
 coefficients `c_l`, `c_k`. -/
-theorem IsStationary.period_lower_bound_of_surjective [Fintype X] [DecidableEq X] [Nonempty n]
+theorem IsStationary.period_lower_bound_of_exists_diagonal [Fintype X] [DecidableEq X] [Nonempty n]
     [Nonempty m] {l : HCParam ε} {k : HCParam η} {M M' L h : ℕ} {e : X ⊕ Fin M ≃ n}
     {e' : X ⊕ Fin M' ≃ m} {B β : ℝ}
     (hP : IsStationary l k e e' d v i₀) (h_steep : IsSteep l B e) (hB : 1 ≤ B)
@@ -449,38 +489,49 @@ theorem IsStationary.period_lower_bound_of_surjective [Fintype X] [DecidableEq X
     {S : Type} [Group S] [TopologicalSpace S] [MeasurableSpace S] [MeasurableMul S] [BorelSpace S]
     (ν : Measure S) [ν.IsMulRightInvariant] [IsFiniteMeasureOnCompacts ν]
     {j : S →* USign ε × USign η} {σ : S → ℂ} (h_proper : IsProperMap fun s : S ↦ (j s).1)
-    (h_onto : ∀ g ∈ positionGroup ε v, ∃ s : S, (j s).1 = g)
+    (h_diagonal : ∀ u ∈ unitaryGroup X ℂ, ∃ s : S,
+      subOnePair j s =
+        (inclMatrix ℂ (e ∘ Sum.inl) * (u - 1) * (inclMatrix ℂ (e ∘ Sum.inl))ᴴ,
+          inclMatrix ℂ (e' ∘ Sum.inl) * (u - 1) * (inclMatrix ℂ (e' ∘ Sum.inl))ᴴ))
     (h_lowers : ∀ s : S, LowersFlag d v (((j s).1 : Matrix n n ℂ) - 1) (σ s))
     (h_induces : ∀ s : S,
       InducesOn d v i₀ (((j s).1 : Matrix n n ℂ) - 1) (((j s).2 : Matrix m m ℂ) - 1)) :
+    Integrable (l.laplaceIntegrand k j (fun s : S ↦ σ s - conj (σ s))) ν ∧
     ν {s : S | ‖((j s).1 : Matrix n n ℂ)‖ ≤ β + 1 ∧ ‖((j s).2 : Matrix m m ℂ)‖ ≤ β + 1} ≤
       ENNReal.ofReal (β ^ (20 * (Fintype.card n + Fintype.card m) ^ 2) *
         ‖∫ s : S, l.laplaceIntegrand k j (fun s : S ↦ σ s - conj (σ s)) s ∂ν‖) := by
-  -- Apply the bound for `R = positionGroup ε v` to the image of `ν` under `f : s ↦ g`.
+  -- Factor the first component through the position group to use its phase and trace identities.
   let f : S →* positionGroup ε v :=
     ((MonoidHom.fst (USign ε) (USign η)).comp j).codRestrict _ fun s ↦ ⟨σ s, h_lowers s⟩
-  have hf_val (s : S) : (f s : USign ε) = (j s).1 := rfl
-  have hf : Continuous f := h_proper.continuous.subtype_mk _
-  have hf_surj : Function.Surjective f := fun g ↦
-    (h_onto g g.prop).imp fun _ hg ↦ Subtype.ext hg
-  have : (ν.map f).IsMulRightInvariant :=
-    New.isMulRightInvariant_map f.toMulHom hf.measurable hf_surj
-  have hf_proper : IsProperMap f := isProperMap_of_comp_of_t2 hf continuous_subtypeVal h_proper
-  have : IsFiniteMeasureOnCompacts (ν.map f) :=
-    ν.isFiniteMeasureOnCompacts_map_of_isProperMap hf_proper
-  obtain ⟨h_int, h_vol⟩ := hP.integrable_periodIntegrand_and_measure_le h_steep hB h_sign_inl
-    h_weight_inl
-    h_weight_nonneg h_weight_le hl_gap hk_gap hl_le hk_le hβ h_card hh (ν.map f)
-  -- The image `g'` in `U(η)` and the sum `σ` are determined by `g`.
+  let J : positionGroup ε v →* USign ε × USign η := (positionGroup ε v).subtype.prod hP.inducedHom
   have h_snd (s : S) : hP.inducedHom (f s) = (j s).2 := hP.inducedHom_eq (h_induces s)
+  have h_pair (s : S) : subOnePair J (f s) = subOnePair j s := by
+    have h_eq : J (f s) = j s := Prod.ext rfl (h_snd s)
+    simp only [subOnePair, h_eq]
   have h_sum (s : S) : positionSum (f s) = σ s :=
     hP.lowersFlag_unique (lowersFlag_positionSum (f s)) (h_lowers s)
-  have h_integrand (s : S) : hP.periodIntegrand l k (f s) =
-      l.laplaceIntegrand k j (fun s : S ↦ σ s - conj (σ s)) s := by
-    simp [IsPosition.periodIntegrand, HCParam.laplaceIntegrand, hf_val, h_snd, h_sum]
-  rw [integral_map hf.measurable.aemeasurable h_int.aestronglyMeasurable] at h_vol
-  simpa only [Set.preimage_ofPred_eq, hf_val, h_snd, h_integrand] using
-    (Measure.le_map_apply hf.measurable.aemeasurable _).trans h_vol
+  have h_position : IsLaplaceDatum l k J (e' ∘ Sum.inl) B e
+      (fun g ↦ positionSum g - conj (positionSum g)) :=
+    hP.isLaplaceDatum h_steep h_sign_inl h_weight_inl h_weight_nonneg h_weight_le
+  have h_datum : IsLaplaceDatum l k j (e' ∘ Sum.inl) B e (fun s ↦ σ s - conj (σ s)) :=
+    { toIsSteep := h_steep
+      phase_eq := fun s ↦ by
+        rw [← h_pair, ← h_sum]
+        exact h_position.phase_eq (f s)
+      trace_eq := fun s ↦ by
+        rw [← h_pair]
+        exact h_position.trace_eq (f s)
+      phase_mul := fun s t ↦ by
+        simpa only [← map_mul f, h_sum] using h_position.phase_mul (f s) (f t)
+      re_phase_eq_zero := fun s ↦ by simp
+      sign_weight_right := h_position.sign_weight_right
+      weight_nonneg_and_le := h_position.weight_nonneg_and_le
+      exists_diagonal := h_diagonal }
+  have h_cont : Continuous fun s : S ↦ (j s).2 := by
+    have hf : Continuous f := h_proper.continuous.subtype_mk _
+    simp only [← h_snd, continuous_U_iff_matrix, IsPosition.inducedHom_val]
+    fun_prop
+  exact h_datum.laplace_method ν h_proper h_cont hl_gap hk_gap hB hl_le hk_le hβ h_card hh
 
 end New.DiscreteSeries
 
@@ -724,10 +775,11 @@ theorem IsSteep.exists_volume_le_mul_norm_integral_dsCoeff [Nonempty n] {B β : 
     ‖((j g).1 : Matrix (n ⊕ Unit) (n ⊕ Unit) ℂ)‖ ≤ β + 1 ∧ ‖((j g).2 : Matrix n n ℂ)‖ ≤ β + 1}
   have h_period : volume Large ≤ ENNReal.ofReal (β ^ (20 * (card (n ⊕ Unit) + card n) ^ 2) *
       ‖∫ g : USign ε, (-l').laplaceIntegrand (-l) j (fun _ ↦ 0 - conj 0) g‖) :=
-    hP.period_lower_bound_of_surjective h_steep' hB h_steep.sign_inl h_zero
+    (hP.period_lower_bound_of_exists_diagonal h_steep' hB h_steep.sign_inl h_zero
       (fun i ↦ mod_cast (h_mem i).left) (fun i _ _ ↦ (h_mem i).right) hl'.neg hl.neg
       (by simpa using hL') (by simpa using hL) hβ hn hh volume h_proper
-      (fun _ ↦ hP.exists_conj_inl_eq hw) h_lowers h_induces
+      (hP.exists_diagonal_of_surjective h_steep'.sign_inl h_steep.sign_inl
+        (fun _ ↦ hP.exists_conj_inl_eq hw) h_lowers h_induces) h_lowers h_induces).2
   -- The function `laplaceIntegrand` is the integrand of the pairing, and the ball `‖g - 1‖ ≤ 1`
   -- lies in the set whose volume `h_period` bounds.
   have h_integrand (g : USign ε) : (-l').laplaceIntegrand (-l) j (fun _ ↦ 0 - conj 0) g =

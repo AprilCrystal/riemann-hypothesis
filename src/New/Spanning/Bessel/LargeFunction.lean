@@ -601,15 +601,18 @@ theorem IsSteep.exists_stationary_point {X : Type} [Fintype X] {l : HCParam ε}
   let Large : Set 𝔰.besselGraph := {s : 𝔰.besselGraph |
     ‖((besselPairHom (ε := ε) x s).fst : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ β + 1 ∧
       ‖((besselPairHom (ε := ε) x s).snd : Matrix 𝔰.κ 𝔰.κ ℂ)‖ ≤ β + 1}
+  have h_lowers (s : 𝔰.besselGraph) := lowersFlag_besselPairHom s h_frame
+  have h_induces (s : 𝔰.besselGraph) := inducesOn_besselPairHom s h_isometry h_frame
   have h_period : 𝔰.besselGraphMeasure Large ≤ ENNReal.ofReal (β ^ (20 * (𝔰.r + 𝔰.k) ^ 2) *
       ‖∫ s : 𝔰.besselGraph, l.laplaceIntegrand u (besselPairHom x)
         (fun s' : 𝔰.besselGraph ↦ simpleRootSum s'.val.fst - conj (simpleRootSum s'.val.fst)) s
         ∂𝔰.besselGraphMeasure‖) :=
-    hP.period_lower_bound_of_surjective h_steep hB hX_sign hX_zero
+    (hP.period_lower_bound_of_exists_diagonal h_steep hB hX_sign hX_zero
       (fun i ↦ by rw [ha]; split_ifs; exacts [Int.natCast_nonneg a, le_rfl])
       (fun _ _ h ↦ (h rfl).elim) hl hu hL hK hβ h_rank h_excess 𝔰.besselGraphMeasure
-      (isProperMap_besselPairHom_fst x) (fun _ ↦ exists_besselPairHom_fst_eq h_frame)
-      (lowersFlag_besselPairHom · h_frame) (inducesOn_besselPairHom · h_isometry h_frame)
+      (isProperMap_besselPairHom_fst x)
+      (hP.exists_diagonal_of_surjective h_steep.sign_inl hX_sign
+        (fun _ ↦ exists_besselPairHom_fst_eq h_frame) h_lowers h_induces) h_lowers h_induces).2
   -- This set contains the unit ball, as `H` is compact.
   have hβ_one : 1 ≤ β := le_trans (by norm_num) hβ
   have h_ball : {s : 𝔰.besselGraph | ‖(subOnePair (besselPairHom (ε := ε) x) s).fst‖ ≤ 1} ⊆
