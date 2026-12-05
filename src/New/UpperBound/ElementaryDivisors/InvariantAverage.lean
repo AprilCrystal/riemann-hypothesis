@@ -513,8 +513,12 @@ lemma leviGeneric_map_linSubst_transpose {k : ℕ} {W O : Type} [CommRing W] [Co
     _ = ∑ s, ∑ t, (if τ t = τ s then ι (a⁻¹.val s j) * ι (a.val i t) else 0) • X (s, t) := by
         simp only [ite_inv_mul_eq_of_mem_levi τ ι ha i j]
     _ = _ := by
-        simp [leviGeneric, Matrix.mul_apply, Finset.mul_sum, apply_ite, ← C_mul', mul_comm,
-          mul_left_comm]
+        simp only [leviGeneric, Matrix.mul_apply, map_apply, of_apply, Finset.sum_mul]
+        refine sum_congr rfl fun s _ ↦ sum_congr rfl fun t _ ↦ ?_
+        by_cases h : τ t = τ s
+        · simpa only [h, ite_true, smul_eq_C_mul, C_mul, map_one, one_mul] using
+            mul_rotate (C (σ := Fin k × Fin k) (ι (a⁻¹.val s j))) (C (ι (a.val i t))) (X (s, t))
+        · simp [h]
 
 /-- Let `ψ♯ = dualOperator τ η d ψ` be the matrix on `(O ^ k)^{⊗ d}` whose entry at the
 multi-indices `(i, j)` is `η α` times the coefficient in `ψ` of `α = ∏ l, X (j l, i l)` if
