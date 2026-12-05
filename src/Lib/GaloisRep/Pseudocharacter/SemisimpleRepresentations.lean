@@ -218,8 +218,13 @@ lemma intertwiner_mul_map_piMatrixUnit (i : Fin m) (a b : Fin (d i)) :
     intertwiner f f' U * f' (piMatrixUnit i a b) =
       f (piMatrixUnit i a) * U i * f' (piMatrixUnit i 0 b) := by
   -- Products of matrix units vanish unless block and index match, so one term of the sum is left.
-  simp +contextual [intertwiner, ← map_mul, eq_comm, sum_eq_single i,
-    sum_eq_single a, Matrix.mul_assoc, Matrix.sum_mul, ← single_mul_left]
+  simp only [intertwiner, Matrix.sum_mul, Matrix.mul_assoc, ← map_mul]
+  rw [Fintype.sum_eq_single i, Fintype.sum_eq_single a]
+  · simp [← single_mul_left]
+  · intro j hj
+    simp [← single_mul_left, hj]
+  · intro j hj
+    simp [← single_mul_left, hj]
 
 /-- Multiplying `intertwiner f f' U` on the left by the image under `f` of the matrix unit
 E^i_{ab} gives the same matrix f(E^i_{a0}) U_i f'(E^i_{0b}). -/
@@ -227,8 +232,13 @@ lemma map_piMatrixUnit_mul_intertwiner (i : Fin m) (a b : Fin (d i)) :
     f (piMatrixUnit i a b) * intertwiner f f' U =
       f (piMatrixUnit i a) * U i * f' (piMatrixUnit i 0 b) := by
   -- Products of matrix units vanish unless block and index match, so one term of the sum is left.
-  simp +contextual [intertwiner, ← map_mul, ← (f _).mul_assoc (f _), eq_comm, sum_eq_single i,
-    sum_eq_single b, Matrix.mul_assoc, ← single_mul_left, Matrix.mul_sum]
+  simp only [intertwiner, Matrix.mul_sum, Matrix.mul_assoc, ← (f _).mul_assoc (f _), ← map_mul]
+  rw [Fintype.sum_eq_single i, Fintype.sum_eq_single b]
+  · simp [← single_mul_left]
+  · intro j hj
+    simp [← single_mul_left, Ne.symm hj]
+  · intro j hj
+    simp [← single_mul_left, Ne.symm hj]
 
 /-- `intertwiner f f' U` intertwines the two actions of the product of matrix algebras. -/
 lemma mul_intertwiner (z : PiMatrix k d) :
